@@ -2,7 +2,7 @@
   "id": "kris-convo-ui",
 "title": "Kris' Conversation UI",
 "description": "A simple conversation UI inspired by a better one by Saervicus found here: https://github.com/CristianVasile23/conversation-hud",
-"version": "0.0.1",
+"version": "0.0.2",
   "compatibility": {
     "minimum": "13",
     "verified": "13"
@@ -17,7 +17,9 @@
   ],
   "templates": [
     "templates/create-conversation.hbs",
-    "templates/load-conversation.hbs"
+    "templates/load-conversation.hbs",
+    "templates/edit-participant.hbs",
+    "templates/party-stats-config.hbs"
   ],
   "flags": {
     "allowHookEval": true
@@ -25,7 +27,7 @@
   "socket": true,
   "url": "https://github.com/archyarchyarchy/kris-convo-ui",
   "manifest": "https://github.com/archyarchyarchy/kris-convo-ui/releases/latest/download/module.json",
-  "download": "https://github.com/archyarchyarchy/kris-convo-ui/releases/download/v0.0.1/module.zip",
+  "download": "https://github.com/archyarchyarchy/kris-convo-ui/releases/download/v0.0.2/module.zip",
   "license": "LICENSE",
   "readme": "README.md",
   "bugs": "https://github.com/archyarchyarchy/kris-convo-ui/issues"
