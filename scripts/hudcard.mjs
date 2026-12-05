@@ -17,12 +17,15 @@
  * @param {boolean} [options.dimmed=false] - Adds the convoui-npc-dim class.
  * @param {boolean} [options.highlighted=false] - Adds the hud-card-highlight class.
  * @param {object} [options.dataset={}] - Extra data-* attributes to set on the card.
+ * @param {{label: string, value: string}[]} [options.stats] - Small badges
+ *   overlaid on the top-left of the image (e.g. "HP 12/20"). Ignored when
+ *   showImage is false.
  * @param {function} [options.onImageClick] - Click handler for the image area.
  * @param {function} [options.onBannerClick] - Click handler for the name banner.
- * @param {{iconClass: string, onClick: function}} [options.sideButton] - Optional
- *   corner button (e.g. the hide/reveal eye icon). Presence of this option also
- *   sets position:relative/overflow:visible on the card so the button can hover
- *   at its edge.
+ * @param {{iconClass: string, onClick: function, danger?: boolean}[]} [options.sideButtons] -
+ *   Corner buttons (e.g. hide/reveal, quick-remove), stacked vertically at the
+ *   card's edge. Presence of any entries also sets position:relative/
+ *   overflow:visible on the card so the group can hover at its edge.
  * @returns {HTMLDivElement} The card element, not yet attached to the DOM.
  */
 export function buildHudCard({
@@ -37,9 +40,10 @@ export function buildHudCard({
     dimmed = false,
     highlighted = false,
     dataset = {},
+    stats = [],
     onImageClick = null,
     onBannerClick = null,
-    sideButton = null
+    sideButtons = []
 } = {}) {
     const card = document.createElement("div");
     card.className = "hud-card";
@@ -72,6 +76,32 @@ export function buildHudCard({
             imageCard.appendChild(placeholder);
         }
 
+        if (stats.length) {
+            const statsRow = document.createElement("div");
+            statsRow.classList.add("hud-card-stats");
+
+            stats.forEach(stat => {
+                const badge = document.createElement("div");
+                badge.classList.add("hud-card-stat");
+
+                if (stat.label) {
+                    const label = document.createElement("span");
+                    label.classList.add("hud-card-stat-label");
+                    label.textContent = stat.label;
+                    badge.appendChild(label);
+                }
+
+                const value = document.createElement("span");
+                value.classList.add("hud-card-stat-value");
+                value.textContent = stat.value;
+                badge.appendChild(value);
+
+                statsRow.appendChild(badge);
+            });
+
+            imageCard.appendChild(statsRow);
+        }
+
         card.appendChild(imageCard);
     }
 
@@ -83,19 +113,27 @@ export function buildHudCard({
         card.appendChild(banner);
     }
 
-    if (sideButton) {
+    if (sideButtons.length) {
         card.style.position = "relative";
         card.style.overflow = "visible";
 
-        const btn = document.createElement("div");
-        btn.classList.add("hud-card-sidebtn");
+        const btnGroup = document.createElement("div");
+        btnGroup.classList.add("hud-card-sidebtn-group");
 
-        const icon = document.createElement("i");
-        icon.classList.add("fas", sideButton.iconClass);
-        btn.appendChild(icon);
+        sideButtons.forEach(sideButton => {
+            const btn = document.createElement("div");
+            // Icon classes go directly on the button element (matching the
+            // rest of the module's icon buttons) rather than a nested <i> --
+            // a nested icon element isn't reliably centered by the parent's
+            // flex centering.
+            btn.classList.add("hud-card-sidebtn", "fas", sideButton.iconClass);
+            if (sideButton.danger) btn.classList.add("danger");
 
-        btn.addEventListener("click", sideButton.onClick);
-        card.appendChild(btn);
+            btn.addEventListener("click", sideButton.onClick);
+            btnGroup.appendChild(btn);
+        });
+
+        card.appendChild(btnGroup);
     }
 
     return card;

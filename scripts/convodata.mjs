@@ -59,6 +59,10 @@ export class Conversation {
         this.participants = participants // List of ConvoUI_Participant
         this.speaker = speaker // -1 = None, otherwise points to participants index
         this.background = background
+        // Weather shown over the background: "scene" follows the viewed
+        // scene's weather, "" is none, anything else is a CONFIG.weatherEffects
+        // key. Conversations saved before this field existed load as "scene".
+        this.weather = "scene"
     }
 
     revealParticipant(participant) {
@@ -98,7 +102,10 @@ export class Conversation {
     }
 
     addParticipant(participant) {
-        participant.conversation = this;
+        // Deliberately not setting participant.conversation = this here --
+        // that field is never read anywhere, and doing so creates a circular
+        // reference that breaks SaveConversation()'s JSON.stringify(), which
+        // fails silently since save() is never awaited by callers.
         this.participants.push(participant)
 
         this.save()

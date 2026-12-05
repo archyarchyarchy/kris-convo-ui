@@ -82,6 +82,16 @@
   transition: box-shadow 0.2s ease, border-color 0.2s ease; /**/
 }
 
+@keyframes convoui-talking-pulse {
+  0%, 100% { box-shadow: 0 0 5px 1px rgba(120, 220, 120, 0.3); }
+  50% { box-shadow: 0 0 9px 2px rgba(120, 220, 120, 0.5); }
+}
+
+.hud-card-talking {
+  border-color: rgba(140, 255, 140, 0.55) !important;
+  animation: convoui-talking-pulse 1.8s ease-in-out infinite;
+}
+
 .convoui-background {
     position: absolute;
     object-fit: cover;
@@ -89,7 +99,7 @@
     width: 100vw;
     height: 100vh;
     z-index: 0;
-    pointer-events: none;
+    pointer-events: auto;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -97,17 +107,76 @@
     overflow: hidden;
 }
 
-.hud-card-sidebtn {
+.convoui-background[hidden] {
+    display: none;
+}
+
+/* Weather overlay: inserted right after the background, so it paints above it
+   but below the conversation panels. Clicks pass through to the background. */
+.convoui-weather {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.hud-card-stats {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.hud-card-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 5px;
+  background: rgba(0, 0, 0, 0.65);
+  border-radius: 4px;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.hud-card-stat-label {
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.hud-card-stat-value {
+  font-weight: 700;
+}
+
+.hud-card-sidebtn-group {
   position: absolute;
   top: 50%;                 /* center vertically */
   left: 100%;               /* start at right edge */
   transform: translate(6px, -50%); /* nudge out and center */
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;     /* the group itself is just a positioning wrapper */
+}
+
+.hud-card-sidebtn {
   pointer-events: all;
 
-  padding: 4px 6px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 12px;
-  line-height: 1;
   color: #fff;
   background: rgba(0,0,0,0.55);
   border: 1px solid rgba(255,255,255,0.25);
@@ -115,4 +184,9 @@
   cursor: pointer;
   user-select: none;
   box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+}
+
+.hud-card-sidebtn.danger {
+  background: rgba(120, 20, 20, 0.75);
+  border-color: rgba(255, 120, 120, 0.4);
 }

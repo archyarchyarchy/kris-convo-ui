@@ -1,3 +1,5 @@
+import { PartyStatsConfigForm } from "./partystatsform.mjs";
+
 export function initializeSettings() {
     const MOD = game.krisconvoui.MODULE
     console.log("[ConvoUI] INFO: Initializing settings...")
@@ -67,12 +69,38 @@ export function initializeSettings() {
     default: 200
     });
 
+    game.settings.register(MOD, "enableDiscordIntegration", {
+    name: "Use Discord Integration",
+    hint: "Connect to a local Discord bot (ws://127.0.0.1:21999) to highlight party members and the GM's active NPC while they're speaking. Requires a page reload to take effect.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false
+    });
+
+    game.settings.register(MOD, "partyStats", {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
+    });
+
+    game.settings.registerMenu(MOD, "partyStatsMenu", {
+    name: "Party Stats",
+    label: "Configure Stats",
+    hint: "Choose up to 4 actor attributes to display on party portraits.",
+    icon: "fas fa-list-ol",
+    type: PartyStatsConfigForm,
+    restricted: true
+    });
+
     initialSettings = {
         enableJournalButton: game.settings.get(MOD, "enableJournalButton"),
         enableSheetClick: game.settings.get(MOD, "enableSheetClick"),
         enableNameBar: game.settings.get(MOD, "enableNameBar"),
         portraitWidth: game.settings.get(MOD, "portraitWidth"),
         portraitHeight: game.settings.get(MOD, "portraitHeight"),
+        enableDiscordIntegration: game.settings.get(MOD, "enableDiscordIntegration"),
     };
 
     Hooks.on("closeSettingsConfig", () => {
@@ -82,6 +110,7 @@ export function initializeSettings() {
     enableNameBar: game.settings.get(MOD, "enableNameBar"),
     portraitWidth: game.settings.get(MOD, "portraitWidth"),
     portraitHeight: game.settings.get(MOD, "portraitHeight"),
+    enableDiscordIntegration: game.settings.get(MOD, "enableDiscordIntegration"),
     };
 
     const changed = Object.keys(initialSettings).some(

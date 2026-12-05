@@ -1,43 +1,8 @@
 import { Participant, Conversation, SaveConversation, LoadConversationById, broadcastConversation, getConvoJournals } from "./convodata.mjs";
 import { updateConvoUI } from "./convoui.mjs";
 import { updateButtonUI } from "./main.mjs"
+import { ParticipantEditForm } from "./participantform.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
-
-/**
- * Buckets flat "participants[N][field]" form keys into an ordered array
- * of participant data. isRevealed defaults false: an unchecked checkbox
- * is omitted from form data entirely, so absence here means "unchecked",
- * not "unset".
- */
-function parseParticipantsFromFormData(data) {
-  const participantsByIndex = {};
-
-  for (const [key, value] of Object.entries(data)) {
-    const match = key.match(/^participants\[(\d+)\]\[(\w+)\]$/);
-    if (!match) continue;
-
-    const [, indexStr, field] = match;
-    const index = Number(indexStr);
-
-    if (!participantsByIndex[index]) {
-      participantsByIndex[index] = { name: "", image: "", actor: "", isRevealed: false };
-    }
-
-    participantsByIndex[index][field] = value;
-  }
-
-  return Object.keys(participantsByIndex)
-    .sort((a, b) => Number(a) - Number(b))
-    .map(i => {
-      const p = participantsByIndex[i];
-      return {
-        name: (p.name ?? "").trim(),
-        image: p.image || "",
-        actor: p.actor || "",
-        isRevealed: Boolean(p.isRevealed)
-      };
-    });
-}
 
 export class CreateConversationForm extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Initial draft state lives on the instance so we can re-render as user adds/removes participants */
@@ -48,6 +13,7 @@ export class CreateConversationForm extends HandlebarsApplicationMixin(Applicati
       id: "",
       name: "",
       background: "",
+      weather: "scene",
       participants: [],
     };
 
@@ -75,9 +41,10 @@ export class CreateConversationForm extends HandlebarsApplicationMixin(Applicati
     // Declarative action handlers (elements with [data-action])
     actions: {
       "add-participant": CreateConversationForm._onAddParticipant,
+      "edit-participant": CreateConversationForm._onEditParticipant,
+      "toggle-reveal": CreateConversationForm._onToggleReveal,
       "remove-participant": CreateConversationForm._onRemoveParticipant,
-      "pick-image": CreateConversationForm._onPickImage,
-      "pick-actor": CreateConversationForm._onPickActor
+      "pick-image": CreateConversationForm._onPickImage
     }
   };
 
@@ -87,17 +54,35 @@ export class CreateConversationForm extends HandlebarsApplicationMixin(Applicati
 
   /** Template context */
   async _prepareContext(_options) {
-    const actors = game.actors.contents.map(a => ({
-      uuid: a.uuid,           // "Actor.<id>"
-      name: a.name,
-      type: a.type
-    })).sort((a, b) => a.name.localeCompare(b.name));
-
     const isEditing = this.isEditing
+
+    // Condensed row view-models -- reuses Participant's own getName()/
+    // getImage() actor-fallback resolution so the summary list matches
+    // exactly what the live conversation UI would display.
+    const participantRows = this._draft.participants.map((p, idx) => {
+      const resolved = Participant.fromJSON(p);
+      return {
+        idx,
+        name: resolved.getName(),
+        image: resolved.getImage(),
+        isRevealed: p.isRevealed
+      };
+    });
+
+    const selectedWeather = this._draft.weather ?? "scene";
+    const weatherOptions = [
+      { value: "scene", label: "Same as scene" },
+      { value: "", label: "None" },
+      ...Object.entries(CONFIG.weatherEffects).map(([key, effect]) => ({
+        value: key,
+        label: game.i18n.localize(effect.label ?? key)
+      }))
+    ].map(o => ({ ...o, selected: o.value === selectedWeather }));
 
     return {
       draft: this._draft,
-      actors,
+      participantRows,
+      weatherOptions,
       isEditing
     };
   }
@@ -106,9 +91,32 @@ export class CreateConversationForm extends HandlebarsApplicationMixin(Applicati
 
 static _onAddParticipant(event, target) {
   this._syncDraftFromForm();        // capture what's typed
-  this._draft.participants ??= [];
-  this._draft.participants.push({ name: "", image: "", actor: "", isRevealed: true });
-  //console.log(this._draft.participants)
+  new ParticipantEditForm(null, (result) => {
+    this._draft.participants ??= [];
+    this._draft.participants.push({ ...result, isRevealed: true });
+    this.render();
+  }).render(true);
+}
+
+static _onEditParticipant(event, target) {
+  this._syncDraftFromForm();        // capture what's typed
+  const idx = Number(target?.dataset?.index ?? -1);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= this._draft.participants.length) return;
+
+  const current = this._draft.participants[idx];
+  new ParticipantEditForm(current, (result) => {
+    this._draft.participants[idx] = { ...this._draft.participants[idx], ...result };
+    this.render();
+  }).render(true);
+}
+
+static _onToggleReveal(event, target) {
+  this._syncDraftFromForm();        // capture what's typed
+  const idx = Number(target?.dataset?.index ?? -1);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= this._draft.participants.length) return;
+
+  const participant = this._draft.participants[idx];
+  participant.isRevealed = !participant.isRevealed;
   this.render();
 }
 
@@ -138,10 +146,6 @@ static async _onPickImage(event, target) {
   fp.render(true);
 }
 
-static _onPickActor(event, target) {
-  this._applyInputToDraft(target);  // writes select value into draft
-}
-
 
 _formEl() {
 	// Because tag: "form", the app root *is* the form
@@ -155,23 +159,13 @@ _syncDraftFromForm() {
   const fd = new foundry.applications.ux.FormDataExtended(formEl);
   const obj = fd.object;
 
-  // Always sync the simple top-level fields
+  // Sync the simple top-level fields. Participants are managed directly on
+  // this._draft.participants via the participant sub-form and row actions
+  // above, not parsed from form fields -- they no longer appear in the DOM.
   this._draft.name = obj.name ?? this._draft.name ?? "";
   this._draft.background = obj.background ?? this._draft.background ?? "";
+  this._draft.weather = obj.weather ?? this._draft.weather ?? "scene";
   this._draft.id = obj.id ?? this._draft.id ?? "";
-  //console.log("_syncDraftFromForm(): " + this._draft.id)
-
-
-  // --- Reconstruct participants manually from flat keys ---
-  const rebuiltParticipants = parseParticipantsFromFormData(obj);
-
-  // Only update draft.participants if we actually found any rows in the DOM.
-  // This prevents us from wiping the draft on the first ever + click.
-  if (rebuiltParticipants.length > 0) {
-    this._draft.participants = rebuiltParticipants;
-  }
-
-  // Done.
 }
 
 _applyInputToDraft(inputOrSelector) {
@@ -189,10 +183,6 @@ _applyInputToDraft(inputOrSelector) {
   const name = el.getAttribute("name");
   if (!name) return;
 
-  // Convert bracket path to dot path: participants[0][name] -> participants.0.name
-  const path = name.replaceAll(/\[(\d+)\]/g, ".$1").replaceAll(/\]\[/g, ".").replaceAll(/\[|\]/g, "");
-
-  // Derive value by element type
   let value;
   if (el instanceof HTMLInputElement) {
     const type = (el.getAttribute("type") || "").toLowerCase();
@@ -217,20 +207,19 @@ _applyInputToDraft(inputOrSelector) {
     value = /** @type {any} */ (el).value ?? "";
   }
 
-  foundry.utils.setProperty(this._draft, path, value);
+  foundry.utils.setProperty(this._draft, name, value);
 }
 
 
-static async _handleSubmit(event, form, formData) {
+  static async _handleSubmit(event, form, formData) {
     const data = formData.object;
 
     const newConversation = new Conversation([], -1, data.background);
     newConversation.name = data.name ?? ""
+    newConversation.weather = data.weather ?? "scene"
     const needsName = newConversation.name === ""
 
-    const participantsArray = parseParticipantsFromFormData(data);
-
-    participantsArray.forEach(p => {
+    this._draft.participants.forEach(p => {
       const participant = new Participant(p.name, p.image, p.actor);
       participant.isRevealed = p.isRevealed;
       newConversation.participants.push(participant);
@@ -244,7 +233,7 @@ static async _handleSubmit(event, form, formData) {
       newConversation.id = this.initial.id
       newConversation.speaker = this.initial.speaker
 
-      if (newConversation.speaker >= participantsArray.length) {
+      if (newConversation.speaker >= this._draft.participants.length) {
         newConversation.speaker = -1
       }
     }

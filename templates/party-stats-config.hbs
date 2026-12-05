@@ -1,0 +1,33 @@
+{{!-- modules/kris-convo-ui/templates/party-stats-config.hbs --}}
+
+<section class="form-body">
+  <p class="hint">
+    Up to 4 actor attributes to display on party portraits. The path fields
+    autocomplete against your game system's numeric attributes -- start
+    typing or use the dropdown. Leave Primary Path blank to disable a slot.
+    Secondary Path is optional: when set, the stat shows as "value1/value2"
+    (e.g. current/max); leave it blank to show just the primary value.
+  </p>
+
+  <datalist id="convoui-attribute-list">
+    {{#each attributeOptions as |path|}}
+      <option value="{{path}}"></option>
+    {{/each}}
+  </datalist>
+
+  {{#each rows as |row|}}
+    <div class="form-group stat-row">
+      <label>Stat {{row.number}}</label>
+      <div class="form-fields">
+        <input type="text" name="label{{row.number}}" value="{{row.label}}" placeholder="Label">
+        <input type="text" name="path{{row.number}}" value="{{row.path}}" list="convoui-attribute-list" placeholder="system.attributes.hp.value">
+        <input type="text" name="path2{{row.number}}" value="{{row.path2}}" list="convoui-attribute-list" placeholder="system.attributes.hp.max (optional)">
+      </div>
+    </div>
+    <hr>
+  {{/each}}
+
+  <footer class="form-footer">
+    <button type="submit" class="dialog-button default">Save</button>
+  </footer>
+</section>

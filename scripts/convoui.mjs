@@ -1,6 +1,23 @@
 import { Participant, Conversation, LoadConversationById } from "./convodata.mjs";
 import { openSheetForName } from "./sheetlookup.mjs";
 import { buildHudCard } from "./hudcard.mjs";
+import { updateConvoWeather } from "./convoweather.mjs";
+
+/** GM-only quick-remove side button, shared by the revealed and hidden participant cards. */
+function buildRemoveButton(conversation, participant) {
+    return {
+        iconClass: "fa-trash",
+        danger: true,
+        onClick: (ev) => {
+            ev.stopPropagation();
+            const confirmed = confirm(`Remove ${participant.getName()} from the conversation?`);
+            if (!confirmed) return;
+            // removeParticipant() already saves and broadcasts via save()
+            conversation.removeParticipant(participant);
+            updateConvoUI();
+        }
+    };
+}
 
 export async function initializeConvoUI() {
     const MOD = game.krisconvoui.MODULE
@@ -79,6 +96,8 @@ function renderSpeakerPanel(conversation) {
             }
         });
 
+        speaker_card.classList.toggle("hud-card-talking", !!game.krisconvoui.gmIsSpeaking);
+
         speaker_panel.appendChild(speaker_card);
     }
 }
@@ -93,9 +112,11 @@ function renderSpeakerPanel(conversation) {
 function applyCollapsedState(conversation) {
     const isCollapsed = game.krisconvoui.convoIsCollapsed || conversation == null || !conversation.getSpeaker()
 
-    const background_element = document.getElementById("convoui-background");
-    if (background_element) {
-        background_element.style.filter = !isCollapsed ? "brightness(0.6)" : "brightness(1.0)";
+    // Dim the weather overlay together with the background it sits on
+    const brightness = !isCollapsed ? "brightness(0.6)" : "brightness(1.0)";
+    for (const id of ["convoui-background", "convoui-weather"]) {
+        const element = document.getElementById(id);
+        if (element) element.style.filter = brightness;
     }
 
     const participant_panels = document.querySelectorAll(".convoui-speakernpc");
@@ -131,6 +152,7 @@ export function refreshSpeakerHighlight() {
         const participant = conversation?.participants[Number(card.dataset.index)];
         card.classList.toggle("convoui-npc-dim", !!speaker && speaker !== participant);
         card.classList.toggle("hud-card-highlight", !!speaker && speaker === participant);
+        card.classList.toggle("hud-card-talking", !!speaker && speaker === participant && !!game.krisconvoui.gmIsSpeaking);
     });
 }
 
@@ -167,6 +189,9 @@ export function updateConvoUI() {
             background_element.toggleAttribute("hidden", true);
         }
     }
+
+    // DISPLAY WEATHER (on top of the background, below the panels)
+    updateConvoWeather();
 
     // DISPLAY SPEAKER
     renderSpeakerPanel(conversation);
@@ -206,19 +231,24 @@ export function updateConvoUI() {
                     const actor = fromUuidSync(participant.actor);
                     openSheetForName(event, actor, participant.getName());
                 },
-                sideButton: game.user.isGM ? {
-                    iconClass: "fa-eye-slash",
-                    onClick: (ev) => {
-                        ev.stopPropagation();
-                        // hideParticipant()/clearSpeaker() already broadcast via save()
-                        conversation.hideParticipant(participant);
-                        if (conversation.getSpeaker() === participant) {
-                            conversation.clearSpeaker();
+                sideButtons: game.user.isGM ? [
+                    {
+                        iconClass: "fa-eye-slash",
+                        onClick: (ev) => {
+                            ev.stopPropagation();
+                            // hideParticipant()/clearSpeaker() already broadcast via save()
+                            conversation.hideParticipant(participant);
+                            if (conversation.getSpeaker() === participant) {
+                                conversation.clearSpeaker();
+                            }
+                            updateConvoUI();
                         }
-                        updateConvoUI();
-                    }
-                } : null
+                    },
+                    buildRemoveButton(conversation, participant)
+                ] : []
             });
+
+            character_card.classList.toggle("hud-card-talking", speaker === participant && !!game.krisconvoui.gmIsSpeaking);
 
             participant_panel.appendChild(character_card);
         });
@@ -237,18 +267,21 @@ export function updateConvoUI() {
                         const actor = fromUuidSync(participant.actor);
                         openSheetForName(event, actor, participant.getName());
                     },
-                    sideButton: {
-                        iconClass: "fa-eye",
-                        onClick: (ev) => {
-                            ev.stopPropagation();
-                            // revealParticipant()/clearSpeaker() already broadcast via save()
-                            conversation.revealParticipant(participant);
-                            if (conversation.getSpeaker() === participant) {
-                                conversation.clearSpeaker();
+                    sideButtons: [
+                        {
+                            iconClass: "fa-eye",
+                            onClick: (ev) => {
+                                ev.stopPropagation();
+                                // revealParticipant()/clearSpeaker() already broadcast via save()
+                                conversation.revealParticipant(participant);
+                                if (conversation.getSpeaker() === participant) {
+                                    conversation.clearSpeaker();
+                                }
+                                updateConvoUI();
                             }
-                            updateConvoUI();
-                        }
-                    }
+                        },
+                        buildRemoveButton(conversation, participant)
+                    ]
                 });
 
                 participant_panel.appendChild(character_card);

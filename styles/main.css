@@ -1,3 +1,22 @@
+/* Label + field(s) side by side instead of stacked */
+.kris-convo-ui .form-group .inline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kris-convo-ui .form-group .inline-row > label {
+  flex: 0 0 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.kris-convo-ui .form-group .inline-row > input[type="text"],
+.kris-convo-ui .form-group .inline-row > .form-fields {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Inline input + picker button */
 .kris-convo-ui .form-group .form-fields {
   display: flex;
@@ -34,10 +53,41 @@
   list-style: none;
 }
 
-/* Keep each participant visually separated */
+/* Condensed participant row: thumbnail, name, reveal + remove buttons */
 .kris-convo-ui.create-conversation .participant-row {
-  padding: 0.5rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
   border-bottom: 1px solid var(--color-border-light, #4443);
+}
+
+.kris-convo-ui.create-conversation .participant-thumb {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.kris-convo-ui.create-conversation .participant-name {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kris-convo-ui.create-conversation .participant-row-buttons {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.kris-convo-ui.create-conversation .participant-row-buttons button.danger {
+  color: #ff6060;
 }
 
 /* Optional: nicer scrollbar in Foundry's theme */
@@ -97,4 +147,20 @@
   max-width: 90vw;
   height: auto;
   min-height: 400px;
+}
+
+.kris-convo-ui.party-stats-config {
+  width: 640px;
+  min-width: 560px;
+  max-width: 90vw;
+  height: auto;
+}
+
+.kris-convo-ui.party-stats-config .stat-row .form-fields input[name^="label"] {
+  flex: 0 0 100px;
+}
+
+.kris-convo-ui.party-stats-config hr {
+  margin: 0.75rem 0;
+  border-color: var(--color-border-light, #4443);
 }

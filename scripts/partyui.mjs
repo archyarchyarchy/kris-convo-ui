@@ -1,6 +1,34 @@
 import { openSheetForName } from "./sheetlookup.mjs";
 import { buildHudCard } from "./hudcard.mjs";
 
+/** Reads the up-to-4 configured {label, path} stat slots (set via the Party Stats config form). */
+function getStatConfig(MOD) {
+    return (game.settings.get(MOD, "partyStats") ?? []).filter(s => s.path);
+}
+
+/**
+ * Resolves a dot-notation attribute path against an actor. System-agnostic:
+ * doesn't assume any particular data model. Objects aren't displayable and
+ * resolve to null -- point the path at the primitive field itself (e.g.
+ * "system.attributes.hp.value", not "system.attributes.hp").
+ */
+function resolvePrimitive(actor, path) {
+    if (!path) return null;
+    const raw = foundry.utils.getProperty(actor, path);
+    if (raw == null || typeof raw === "object") return null;
+    return String(raw);
+}
+
+/** Combines a stat's primary/secondary paths into "value1" or "value1/value2". */
+function resolveStatValue(actor, path, path2) {
+    const primary = resolvePrimitive(actor, path);
+    if (primary == null) return null;
+    if (!path2) return primary;
+
+    const secondary = resolvePrimitive(actor, path2);
+    return secondary == null ? primary : `${primary}/${secondary}`;
+}
+
 export function initializePartyUI() {
     if (!game.krisconvoui.FLAG_USE_PARTYUI) return;
 
@@ -25,6 +53,8 @@ export function updatePartyUI() {
 
     const party_wrapper = document.getElementById('convoui-party-wrapper');
     party_wrapper.innerHTML = '';
+
+    const statConfig = getStatConfig(MOD);
 
     // LOOP THROUGH ACTORS OWNED BY PLAYERS
     const pcs = game.actors.filter(actor => actor.hasPlayerOwner);
@@ -57,6 +87,10 @@ export function updatePartyUI() {
         const width = isCharacter ? portraitWidth : portraitWidth / 2;
         const height = isCharacter || isCollapsed ? portraitHeight : portraitHeight / 2;
 
+        const stats = statConfig
+            .map(s => ({ label: s.label, value: resolveStatValue(actor, s.path, s.path2) }))
+            .filter(s => s.value != null);
+
         const character_card = buildHudCard({
             width,
             height,
@@ -64,13 +98,15 @@ export function updatePartyUI() {
             image: actor.img,
             name: actor.name,
             showBanner: game.settings.get(MOD, "enableNameBar"),
-            highlighted: actor.testUserPermission(game.user, "OWNER") && !game.user.isGM
+            highlighted: actor.testUserPermission(game.user, "OWNER") && !game.user.isGM,
+            stats
         });
 
         character_card.id = "convoui-" + actor.id;
-        if (!game.krisconvoui.partySpeakers.includes(actor.id)) {
-            character_card.classList.add("convoui-silent");
-        }
+        const discordEnabled = game.settings.get(MOD, "enableDiscordIntegration");
+        const isSpeaking = discordEnabled && game.krisconvoui.partySpeakers.includes(actor.id);
+        character_card.classList.toggle("convoui-silent", discordEnabled && !isSpeaking);
+        character_card.classList.toggle("hud-card-talking", isSpeaking);
 
         // Add to wrapper
         party_wrapper.appendChild(character_card);
@@ -91,7 +127,8 @@ export function updatePartyUI() {
     party_toggle.classList.add("plain");
     party_toggle.classList.add("icon");
     party_toggle.classList.add("fa-solid");
-    party_toggle.classList.add(isCollapsed ? "fa-up-right-and-down-left-from-center" : "fa-down-left-and-up-right-to-center")
+    party_toggle.classList.add(isCollapsed ? "fa-chevron-down" : "fa-chevron-up")
+    party_toggle.title = "Toggle party bar";
     party_toggle.style.pointerEvents = "all";
     party_wrapper.appendChild(party_toggle);
 
@@ -111,9 +148,13 @@ export function refreshSpeakingIndicators() {
     const party_wrapper = document.getElementById('convoui-party-wrapper');
     if (!party_wrapper) return;
 
+    const discordEnabled = game.settings.get(game.krisconvoui.MODULE, "enableDiscordIntegration");
+
     party_wrapper.querySelectorAll('[id^="convoui-"]').forEach(card => {
         const actorId = card.id.slice("convoui-".length);
-        card.classList.toggle("convoui-silent", !game.krisconvoui.partySpeakers.includes(actorId));
+        const isSpeaking = discordEnabled && game.krisconvoui.partySpeakers.includes(actorId);
+        card.classList.toggle("convoui-silent", discordEnabled && !isSpeaking);
+        card.classList.toggle("hud-card-talking", isSpeaking);
     });
 }
 

@@ -1,0 +1,43 @@
+{{!-- modules/kris-convo-ui/templates/edit-participant.hbs --}}
+
+<section class="form-body">
+  <div class="form-group">
+    <label>Actor (optional)</label>
+    <select name="actor">
+      <option value="" {{#unless draft.actor}}selected{{/unless}}>(none)</option>
+      {{#each actors as |a|}}
+        <option value="{{a.uuid}}" {{#if (eq a.uuid draft.actor)}}selected{{/if}}>
+          {{a.name}} [{{a.type}}]
+        </option>
+      {{/each}}
+    </select>
+  </div>
+
+  <div class="form-group">
+    <label>Name (leave blank to use the Actor's name)</label>
+    <input type="text" name="name" value="{{draft.name}}">
+  </div>
+
+  <div class="form-group">
+    <label>Image (leave blank to use the Actor's portrait)</label>
+    <div class="form-fields">
+      <input type="text" name="image" value="{{draft.image}}">
+      <button type="button"
+              class="file-picker"
+              data-action="pick-image"
+              data-target='input[name="image"]'
+              title="Choose Image">
+        <i class="fas fa-file-image"></i>
+      </button>
+    </div>
+    {{#if draft.image}}
+      <div class="preview">
+        <img src="{{draft.image}}" alt="Image preview" style="max-height: 80px;">
+      </div>
+    {{/if}}
+  </div>
+
+  <footer class="form-footer">
+    <button type="submit" class="dialog-button default">Save</button>
+  </footer>
+</section>
